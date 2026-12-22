@@ -20,21 +20,16 @@ class MLPPolicy(nn.Module):
 
 if __name__ == "__main__":    # <-- everything below only runs directly
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    policy = MLPPolicy()
+    policy = MLPPolicy().to(device)
     optimizer = torch.optim.Adam(policy.parameters(), lr=1e-3)
     env = gym.make("CartPole-v1")
-
-    obs, info = env.reset()
-    log_probs = []
-    rewards = []
-    step = 0
 
     for episode in range(500):
         obs, info = env.reset()
         log_probs, rewards = [], []
 
         while True:
-            out = policy(torch.tensor(obs, dtype=torch.float32))
+            out = policy(torch.tensor(obs, dtype=torch.float32, device=device))
             dist = torch.distributions.Categorical(logits=out)
             action = dist.sample()
             log_probs.append(dist.log_prob(action))
@@ -44,16 +39,16 @@ if __name__ == "__main__":    # <-- everything below only runs directly
             if terminated or truncated:
                 break
 
-            returns = torch.tensor([sum(rewards[i:]) for i in range(len(rewards))])
-            returns = (returns - returns.mean()) / (returns.std() + 1e-8)
-            loss = -(torch.stack(log_probs) * returns).sum()
+        returns = torch.tensor([sum(rewards[i:]) for i in range(len(rewards))], dtype=torch.float32, device=device)
+        returns = (returns - returns.mean()) / (returns.std() + 1e-8)
+        loss = -(torch.stack(log_probs) * returns).sum()
 
-            optimizer.zero_grad()
-            loss.backward()
-            optimizer.step()
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
 
-            if episode % 20 == 0:
-                print(f"episode {episode:3d}  score {sum(rewards):.0f}")
+        if episode % 20 == 0:
+            print(f"episode {episode:3d}  score {sum(rewards):.0f}")
 
-            torch.save(policy.state_dict(), "policy.pth")
-            env.close()
+    torch.save(policy.state_dict(), "policy.pth")
+    env.close()
