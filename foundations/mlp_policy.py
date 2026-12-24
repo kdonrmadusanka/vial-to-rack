@@ -40,7 +40,8 @@ if __name__ == "__main__":    # <-- everything below only runs directly
                 break
 
         returns = torch.tensor([sum(rewards[i:]) for i in range(len(rewards))], dtype=torch.float32, device=device)
-        returns = (returns - returns.mean()) / (returns.std() + 1e-8)
+        if returns.numel() > 1:
+            returns = (returns - returns.mean()) / (returns.std() + 1e-8)
         loss = -(torch.stack(log_probs) * returns).sum()
 
         optimizer.zero_grad()
